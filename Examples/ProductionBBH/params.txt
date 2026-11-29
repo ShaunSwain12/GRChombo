@@ -66,11 +66,20 @@ grid_buffer_size = 22
 # num_ghosts = 3
 # center = 256.0 256.0 256.0 # defaults to center of the grid
 
-# Unequal Mass Binary Puncture Tagging
-bh_tagging_buffers = 0.7 0.7
+# Tagging Criterion
+
+# Choose the Tagging Crierion: 0 = BinaryPunctureTaggingCriterion, 1 = TwoPuncturesBoxExtractionTaggingCriterionUnequalMass
+tagging_type = 0 
+
+# BinaryPunctureTaggingCriterion Parameters. Comment out if `tagging_type = 1`.
+bh_tagging_buffers = 1.5 1.5
 tag_horizons_max_levels = 9 9
 tag_punctures_max_levels = 9 9
 puncture_tag_min_separation = 1.0e-3
+
+# TwoPuncturesBoxExtractionTaggingCriterionUnequalMass Parameters. Comment out if `tagging_type = 0`.
+# grid_radius = 2.5
+# punctures_max_levels = 9 9
 
 #################################################
 # Boundary Conditions parameters
