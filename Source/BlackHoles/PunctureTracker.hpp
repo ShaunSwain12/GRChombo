@@ -25,7 +25,7 @@ class PunctureTracker
     std::string m_punctures_filename;
 
     // saved pointer to external interpolator
-    AMRInterpolator<Lagrange<4>> *m_interpolator;
+    AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *m_interpolator;
 
   public:
     //! The constructor
@@ -47,8 +47,8 @@ class PunctureTracker
     void execute_tracking(double a_time, double a_restart_time, double a_dt,
                           const bool write_punctures = true);
 
-    ALWAYS_INLINE void
-    set_interpolator(AMRInterpolator<Lagrange<4>> *a_interpolator)
+    ALWAYS_INLINE void set_interpolator(
+        AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *a_interpolator)
     {
         m_interpolator = a_interpolator;
     }

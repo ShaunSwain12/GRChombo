@@ -43,9 +43,24 @@ class ChomboParameters
         pp.load("max_spatial_derivative_order", max_spatial_derivative_order,
                 4);
         pp.load("num_ghosts", num_ghosts,
-                (max_spatial_derivative_order == 6) ? 4 : 3);
+                (max_spatial_derivative_order >= 6) ? 4 : 3);
         pp.load("tag_buffer_size", tag_buffer_size, 3);
         pp.load("grid_buffer_size", grid_buffer_size, 8);
+
+        // Transfer operators between refinement levels. 0 selects Chombo's
+        // operators (FourthOrderFineInterp/FourthOrderFillPatch and
+        // CoarseAverage), which treat the data as cell averages and so are
+        // second order on GRChombo's point values. Otherwise the number of
+        // points per direction of the point-value Lagrange interpolation
+        // (3, 5 or 7) and restriction (2, 4 or 6). Use them in pairs: 5 with
+        // 4 or 7 with 6.
+        pp.load("amr_interp_points", amr_interp_points, 0);
+        pp.load("amr_restrict_points", amr_restrict_points, 0);
+        // Fill the ghost cells of each RK4 stage of a finer level with the
+        // stage values of the coarse RK4 step (FourthOrderFillPatch::
+        // fillRK4Intermediate) rather than with the solution interpolated to
+        // the stage time.
+        pp.load("rk4_stage_ghosts", rk4_stage_ghosts, false);
         pp.load("dt_multiplier", dt_multiplier, 0.25);
         pp.load("fill_ratio", fill_ratio, 0.7);
 
@@ -374,16 +389,18 @@ class ChomboParameters
         check_parameter("max_spatial_derivative_order",
                         max_spatial_derivative_order,
                         max_spatial_derivative_order == 4 ||
-                            max_spatial_derivative_order == 6,
-                        "only 4 and 6 are supported");
+                            max_spatial_derivative_order == 6 ||
+                            max_spatial_derivative_order == 8,
+                        "only 4, 6 and 8 are supported");
         // the following check assumes you will be taking one-sided derivatives
-        // of the order given by max_spatial_derivative_order
+        // of the order given by max_spatial_derivative_order (4th and 6th
+        // order) or centred derivatives (8th order)
         check_parameter(
             "num_ghosts", num_ghosts,
-            (num_ghosts >= ((max_spatial_derivative_order == 6) ? 4 : 3)) &&
+            (num_ghosts >= ((max_spatial_derivative_order >= 6) ? 4 : 3)) &&
                 (num_ghosts <= block_factor),
-            "must be >= 3 (4th order derivatives) or 4 (6th order derivatives) "
-            "and <= min_box_size (aka block_factor)");
+            "must be >= 3 (4th order derivatives) or 4 (6th or 8th order "
+            "derivatives) and <= min_box_size (aka block_factor)");
         check_parameter("tag_buffer_size", tag_buffer_size,
                         tag_buffer_size >= 0, "must be >= 0");
         // assume ref_ratio is always 2
@@ -391,6 +408,41 @@ class ChomboParameters
             "grid_buffer_size", grid_buffer_size,
             grid_buffer_size >= ceil(num_ghosts / 2.0),
             "must be >= ceil(num_ghosts/max_ref_ratio) for proper nesting");
+        check_parameter("amr_interp_points", amr_interp_points,
+                        amr_interp_points == 0 || amr_interp_points == 3 ||
+                            amr_interp_points == 5 || amr_interp_points == 7,
+                        "must be 0 (Chombo's interpolation), 3, 5 or 7");
+        check_parameter("amr_restrict_points", amr_restrict_points,
+                        amr_restrict_points == 0 || amr_restrict_points == 2 ||
+                            amr_restrict_points == 4 ||
+                            amr_restrict_points == 6,
+                        "must be 0 (Chombo's averaging), 2, 4 or 6");
+        // The coarse cells under the coarsened ghost cells of a finer level,
+        // grown by the interpolation stencil radius, must be valid cells of
+        // the coarser level.
+        check_parameter(
+            "grid_buffer_size", grid_buffer_size,
+            amr_interp_points == 0 ||
+                grid_buffer_size >=
+                    ceil(num_ghosts / 2.0) + amr_interp_points / 2,
+            "must be >= ceil(num_ghosts/2) + amr_interp_points/2 = " +
+                std::to_string((int)ceil(num_ghosts / 2.0) +
+                               amr_interp_points / 2) +
+                " for point-value interpolation");
+        // Mixing point-value and cell-average operators leaves an O(dx^2)
+        // inconsistency at every synchronisation: in a wave test it converged
+        // at 1st order, with errors ~15 times larger than with Chombo's
+        // operators, so this is an error rather than a warning
+        check_parameter(
+            "amr_restrict_points", amr_restrict_points,
+            (amr_interp_points == 0 && amr_restrict_points == 0) ||
+                amr_restrict_points == amr_interp_points - 1,
+            "the interpolation and restriction do not match (amr_interp_points "
+            "= " +
+                std::to_string(amr_interp_points) +
+                "). Mixing point-value and cell-average operators makes the "
+                "interlevel transfer less accurate than Chombo's operators. "
+                "Use 0 with 0, 3 with 2, 5 with 4, or 7 with 6.");
 
         // check the restart_file exists and can be read if restarting from a
         // checkpoint
@@ -543,10 +595,15 @@ class ChomboParameters
     int max_spatial_derivative_order; // The maximum order of the spatial
                                       // derivatives - does nothing
                                       // in Chombo but can be used in examples
-    int num_ghosts;         // min dependent on max_spatial_derivative_order
-    int tag_buffer_size;    // Amount the tagged region is grown by
-    int grid_buffer_size;   // Number of cells between level
-    Vector<int> ref_ratios; // ref ratios between levels
+    int num_ghosts;          // min dependent on max_spatial_derivative_order
+    int tag_buffer_size;     // Amount the tagged region is grown by
+    int grid_buffer_size;    // Number of cells between level
+    int amr_interp_points;   // points of the coarse-to-fine interpolation
+                             // (0: Chombo's cell-average interpolation)
+    int amr_restrict_points; // points of the fine-to-coarse restriction
+                             // (0: Chombo's averaging)
+    bool rk4_stage_ghosts;   // fill ghosts with RK4 stage values
+    Vector<int> ref_ratios;  // ref ratios between levels
     // boundaries.
     Vector<int> regrid_interval; // steps between regrid at each level
     int max_steps;

@@ -20,7 +20,7 @@ template <class SurfaceGeometry, class AHFunction> class AHInterpolation_t
 {
   private:
     SurfaceGeometry m_coord_system;
-    AMRInterpolator<Lagrange<4>> *m_interpolator;
+    AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *m_interpolator;
 
     // variables of AH in 'SurfaceGeometry'
     // (in Spherical Coordinates Class 'AHSphericalCoords',
@@ -46,10 +46,12 @@ template <class SurfaceGeometry, class AHFunction> class AHInterpolation_t
                      //!< 'fit_in_grid'
 
   public:
-    AHInterpolation_t(const SurfaceGeometry &a_coordSystem,
-                      AMRInterpolator<Lagrange<4>> *a_interpolator);
+    AHInterpolation_t(
+        const SurfaceGeometry &a_coordSystem,
+        AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *a_interpolator);
 
-    const AMRInterpolator<Lagrange<4>> *get_interpolator() const;
+    const AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *
+    get_interpolator() const;
     const SurfaceGeometry &get_coord_system() const;
 
     std::vector<std::string> get_labels() const; //!< get all names (u, v, f)

@@ -19,6 +19,7 @@
 #include "GRAMR.hpp"
 #include "GRLevelData.hpp"
 #include "InterpSource.hpp"
+#include "PointValueRestriction.hpp"
 #include "SimulationParameters.hpp"
 #include "UserVariables.hpp" // need NUM_VARS
 #include <fstream>
@@ -240,6 +241,9 @@ class GRAMRLevel : public AMRLevel, public InterpSource<>
     Copier m_exchange_copier; //!< copier (for ghost cells on same level)
 
     CoarseAverage m_coarse_average; //!< Averages from fine to coarse level
+    PointValueRestriction
+        m_pv_restriction; //!< Restricts point values from fine to coarse
+                          //!< level (if amr_restrict_points > 0)
 
     FourthOrderFillPatch m_patcher; //!< Organises interpolation from coarse to
                                     //!< fine levels of ghosts
@@ -252,6 +256,12 @@ class GRAMRLevel : public AMRLevel, public InterpSource<>
     DisjointBoxLayout m_grids;       //!< Holds grid setup (the layout of boxes)
     DisjointBoxLayout m_grown_grids; //!< Holds grown grid setup (for
                                      //!< Sommerfeld BCs)
+
+    int m_rk4_stage; //!< RK4 stage of the next evalRHS call in this step
+
+    /// Define the objects that transfer data between this level and the
+    /// next coarser level (with layout a_level_domain on this level)
+    void defineInterlevelOperators(const DisjointBoxLayout &a_level_domain);
 
   public:
     const int m_num_ghosts; //!< Number of ghost cells

@@ -45,7 +45,7 @@ int runGRChombo(int argc, char *argv[])
     // and need it to stay in scope throughout run
     // Note: 'interpolator' needs to be in scope when bh_amr.run() is called,
     // otherwise pointer is lost
-    AMRInterpolator<Lagrange<4>> interpolator(
+    AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> interpolator(
         bh_amr, sim_params.origin, sim_params.dx, sim_params.boundary_params,
         sim_params.verbosity);
     bh_amr.set_interpolator(&interpolator);

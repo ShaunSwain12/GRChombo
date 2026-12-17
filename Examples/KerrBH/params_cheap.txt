@@ -117,7 +117,19 @@ dt_multiplier = 0.25
 max_steps = 4
 
 # Spatial derivative order (only affects CCZ4 RHS)
-max_spatial_derivative_order = 4 # can be 4 or 6
+max_spatial_derivative_order = 4 # can be 4, 6 or 8 (8: num_ghosts >= 4)
+# Transfer operators between refinement levels. 0 (the default) selects
+# Chombo's operators, which treat the data as cell averages and so are only
+# 2nd order on GRChombo's point values. Use the point-value operators in pairs
+# (5 with 4, or 7 with 6), switch them on from t = 0 (not at a restart), and
+# keep grid_buffer_size >= ceil(num_ghosts/2) + amr_interp_points/2
+# amr_interp_points = 7   # 0, 3, 5 or 7
+# amr_restrict_points = 6 # 0, 2, 4 or 6
+# Fill the coarse-fine ghosts of each RK4 stage with the RK4 stage values
+# (consistent with the interior) instead of the time-interpolated solution.
+# Needed with 7/6 and 6th order derivatives (without it a wave test converged
+# at ~1.5 order, 10 times less accurate than with it)
+# rk4_stage_ghosts = 1
 
 nan_check = 1
 

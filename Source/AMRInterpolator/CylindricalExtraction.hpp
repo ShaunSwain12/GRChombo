@@ -54,7 +54,8 @@ class CylindricalExtraction : public SurfaceExtraction<CylindricalGeometry>
         add_evolution_vars(a_evolution_vars);
     }
 
-    void execute_query(AMRInterpolator<Lagrange<4>> *a_interpolator)
+    void execute_query(
+        AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *a_interpolator)
     {
         // extract the values of the fields on the cylinders
         extract(a_interpolator);

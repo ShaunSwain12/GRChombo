@@ -138,8 +138,8 @@ class AHFinder
         const; //!< is any AH printing diagnostics? Useful if Diagnostics need
                //!< to be calculated
 
-    ALWAYS_INLINE void
-    set_interpolator(AMRInterpolator<Lagrange<4>> *a_interpolator)
+    ALWAYS_INLINE void set_interpolator(
+        AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *a_interpolator)
     {
         m_interpolator = a_interpolator;
     }
@@ -159,7 +159,8 @@ class AHFinder
     //! this pair indicates the indices of the 2 AHs in the vector
     //! 'm_apparent_horizons'
     std::vector<std::pair<int, int>> m_merger_pairs;
-    AMRInterpolator<Lagrange<4>> *m_interpolator; //!< The interpolator pointer
+    AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>>
+        *m_interpolator; //!< The interpolator pointer
 
     std::vector<ApparentHorizon<SurfaceGeometry, AHFunction> *>
         m_apparent_horizons; //!< public in case user wants to solve by himself

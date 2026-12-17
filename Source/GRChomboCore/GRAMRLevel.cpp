@@ -7,7 +7,7 @@
 
 GRAMRLevel::GRAMRLevel(GRAMR &gr_amr, const SimulationParameters &a_p,
                        int a_verbosity)
-    : m_gr_amr(gr_amr), m_p(a_p), m_verbosity(a_verbosity),
+    : m_gr_amr(gr_amr), m_p(a_p), m_verbosity(a_verbosity), m_rk4_stage(0),
       m_num_ghosts(a_p.num_ghosts)
 {
     if (m_verbosity)
@@ -106,12 +106,11 @@ Real GRAMRLevel::advance()
         m_time == m_restart_time)
         printProgress("GRAMRLevel::advance");
 
-    // copy soln to old state to save it
-    m_state_new.copyTo(m_state_new.interval(), m_state_old,
-                       m_state_old.interval());
+    // copy soln to old state to save it (including boundary cells)
+    copySolnData(m_state_old, m_state_new);
 
-    // Specifically copy boundary cells
-    copyBdyGhosts(m_state_new, m_state_old);
+    // evalRHS counts the RK4 stages of this step
+    m_rk4_stage = 0;
 
     // The level classes take flux-register parameters, use dummy ones here
     LevelFluxRegister *coarser_fr = nullptr;
@@ -170,8 +169,19 @@ void GRAMRLevel::postTimeStep()
     if (m_finer_level_ptr != nullptr)
     {
         GRAMRLevel *finer_gr_amr_level_ptr = gr_cast(m_finer_level_ptr);
-        finer_gr_amr_level_ptr->m_coarse_average.averageToCoarse(
-            m_state_new, finer_gr_amr_level_ptr->m_state_new);
+        if (m_p.amr_restrict_points > 0)
+        {
+            // The restriction stencils of the coarse cells next to the edge
+            // of the finer level reach into its ghost cells
+            finer_gr_amr_level_ptr->fillAllEvolutionGhosts();
+            finer_gr_amr_level_ptr->m_pv_restriction.restrictToCoarse(
+                m_state_new, finer_gr_amr_level_ptr->m_state_new);
+        }
+        else
+        {
+            finer_gr_amr_level_ptr->m_coarse_average.averageToCoarse(
+                m_state_new, finer_gr_amr_level_ptr->m_state_new);
+        }
         // Synchronise times to avoid floating point errors for finer levels
         finer_gr_amr_level_ptr->time(m_time);
     }
@@ -233,30 +243,19 @@ void GRAMRLevel::tagCells(IntVectSet &a_tags)
         FArrayBox tagging_criterion(b, 1);
         computeTaggingCriterion(tagging_criterion, state_fab, *diagnostics_fab);
 
-        const IntVect &smallEnd = b.smallEnd();
-        const IntVect &bigEnd = b.bigEnd();
-
-        D_TERM(const int xmin = smallEnd[0];, const int ymin = smallEnd[1];
-               , const int zmin = smallEnd[2];)
-
-        D_TERM(const int xmax = bigEnd[0];, const int ymax = bigEnd[1];
-               , const int zmax = bigEnd[2];)
-
-#pragma omp parallel for collapse(CH_SPACEDIM) schedule(static) default(shared)
-        D_INVTERM(for (int ix = xmin; ix <= xmax; ++ix),
-                  for (int iy = ymin; iy <= ymax; ++iy),
-                  for (int iz = zmin; iz <= zmax; ++iz))
+        // Collect the tags of this box in a bitmap and add them to local_tags
+        // in one go. (Adding each tagged cell to local_tags inside an omp
+        // critical section serialised the threads on every tagged cell.)
+        const Real threshold = m_p.regrid_thresholds[m_level];
+        DenseIntVectSet box_tags(b, false);
+        for (BoxIterator bit(b); bit.ok(); ++bit)
         {
-            IntVect iv(D_DECL(ix, iy, iz));
-            if (tagging_criterion(iv, 0) >= m_p.regrid_thresholds[m_level])
+            if (tagging_criterion(bit(), 0) >= threshold)
             {
-// local_tags |= is not thread safe.
-#pragma omp critical
-                {
-                    local_tags |= iv;
-                }
+                box_tags |= bit();
             }
         }
+        local_tags |= IntVectSet(box_tags);
     }
 
     local_tags.grow(m_p.tag_buffer_size);
@@ -303,22 +302,11 @@ void GRAMRLevel::regrid(const Vector<Box> &a_new_grids)
 
     // maintain interlevel stuff
     defineExchangeCopier(level_domain);
-    m_coarse_average.define(level_domain, NUM_VARS, m_ref_ratio);
-    m_fine_interp.define(level_domain, NUM_VARS, m_ref_ratio, m_problem_domain);
+    defineInterlevelOperators(level_domain);
 
     if (m_coarser_level_ptr != nullptr)
     {
         GRAMRLevel *coarser_gr_amr_level_ptr = gr_cast(m_coarser_level_ptr);
-        m_patcher.define(level_domain, coarser_gr_amr_level_ptr->m_grids,
-                         NUM_VARS, coarser_gr_amr_level_ptr->problemDomain(),
-                         m_ref_ratio, m_num_ghosts);
-        if (NUM_DIAGNOSTIC_VARS > 0)
-        {
-            m_patcher_diagnostics.define(
-                level_domain, coarser_gr_amr_level_ptr->m_grids,
-                NUM_DIAGNOSTIC_VARS, coarser_gr_amr_level_ptr->problemDomain(),
-                m_ref_ratio, m_num_ghosts);
-        }
 
         // interpolate from coarser level
         m_fine_interp.interpToFine(m_state_new,
@@ -392,23 +380,7 @@ void GRAMRLevel::initialGrid(const Vector<Box> &a_new_grids)
     }
 
     defineExchangeCopier(level_domain);
-    m_coarse_average.define(level_domain, NUM_VARS, m_ref_ratio);
-    m_fine_interp.define(level_domain, NUM_VARS, m_ref_ratio, m_problem_domain);
-
-    if (m_coarser_level_ptr != nullptr)
-    {
-        GRAMRLevel *coarser_gr_amr_level_ptr = gr_cast(m_coarser_level_ptr);
-        m_patcher.define(level_domain, coarser_gr_amr_level_ptr->m_grids,
-                         NUM_VARS, coarser_gr_amr_level_ptr->problemDomain(),
-                         m_ref_ratio, m_num_ghosts);
-        if (NUM_DIAGNOSTIC_VARS > 0)
-        {
-            m_patcher_diagnostics.define(
-                level_domain, coarser_gr_amr_level_ptr->m_grids,
-                NUM_DIAGNOSTIC_VARS, coarser_gr_amr_level_ptr->problemDomain(),
-                m_ref_ratio, m_num_ghosts);
-        }
-    }
+    defineInterlevelOperators(level_domain);
 }
 
 // things to do after initialization
@@ -697,23 +669,7 @@ void GRAMRLevel::readCheckpointLevel(HDF5Handle &a_handle)
     IntVect iv_ghosts = m_num_ghosts * IntVect::Unit;
 
     defineExchangeCopier(level_domain);
-    m_coarse_average.define(level_domain, NUM_VARS, m_ref_ratio);
-    m_fine_interp.define(level_domain, NUM_VARS, m_ref_ratio, m_problem_domain);
-
-    if (m_coarser_level_ptr != nullptr)
-    {
-        GRAMRLevel *coarser_gr_amr_level_ptr = gr_cast(m_coarser_level_ptr);
-        m_patcher.define(level_domain, coarser_gr_amr_level_ptr->m_grids,
-                         NUM_VARS, coarser_gr_amr_level_ptr->problemDomain(),
-                         m_ref_ratio, m_num_ghosts);
-        if (NUM_DIAGNOSTIC_VARS > 0)
-        {
-            m_patcher_diagnostics.define(
-                level_domain, coarser_gr_amr_level_ptr->m_grids,
-                NUM_DIAGNOSTIC_VARS, coarser_gr_amr_level_ptr->problemDomain(),
-                m_ref_ratio, m_num_ghosts);
-        }
-    }
+    defineInterlevelOperators(level_domain);
 
     // reshape state with new grids
     m_state_new.define(level_domain, NUM_VARS, iv_ghosts);
@@ -910,7 +866,49 @@ void GRAMRLevel::evalRHS(GRLevelData &rhs, GRLevelData &soln,
 
     soln.exchange(m_exchange_copier);
 
-    if (oldCrseSoln.isDefined())
+    // the RK4 stage of this call (RK4LevelAdvance calls evalRHS once per
+    // stage, and advance() resets m_rk4_stage)
+    const int rk4_stage = m_rk4_stage++;
+
+    if (oldCrseSoln.isDefined() && m_p.rk4_stage_ghosts)
+    {
+        // Fill the ghost cells with the stage values of a fine RK4 step taken
+        // from the coarse Taylor polynomial, so that they are consistent with
+        // the stage values in the interior, rather than with the solution
+        // interpolated to the stage time (which differs from the stage values
+        // by O(dt^2) in stages 2 and 3).
+        const GRAMRLevel *coarser_gr_amr_level_ptr =
+            gr_cast(m_coarser_level_ptr);
+        const int ratio = coarser_gr_amr_level_ptr->refRatio();
+        const Real crse_dt = newCrseTime - oldCrseTime;
+        const Real stage_frac[4] = {0., 0.5, 0.5, 1.};
+        if (rk4_stage > 3 ||
+            abs(time - (m_time + stage_frac[rk4_stage] * m_dt)) > 0.01 * m_dt)
+        {
+            pout() << "RK4 stage: " << rk4_stage << ", time: " << time
+                   << ", step start: " << m_time << ", dt: " << m_dt << endl;
+            MayDay::Error("GRAMRLevel::evalRHS: rk4_stage_ghosts requires "
+                          "evalRHS to be called once per RK4 stage");
+        }
+        if (abs(ratio * m_dt - crse_dt) > 0.01 * m_dt)
+        {
+            MayDay::Error("GRAMRLevel::evalRHS: rk4_stage_ghosts requires the "
+                          "time step ratio to equal the refinement ratio");
+        }
+        // time at the start of this step as a fraction of the coarse step
+        Real alpha0 = (m_time - oldCrseTime) / crse_dt;
+        const Real alpha0_rounded = round(alpha0 * ratio) / ratio;
+        if (abs(alpha0 - alpha0_rounded) > 0.01 / ratio)
+        {
+            pout() << "alpha0: " << alpha0 << endl;
+            MayDay::Error("GRAMRLevel::evalRHS: the step does not start at a "
+                          "multiple of the fine time step");
+        }
+        alpha0 = alpha0_rounded;
+
+        m_patcher.fillRK4Intermediate(soln, alpha0, rk4_stage, 0, 0, NUM_VARS);
+    }
+    else if (oldCrseSoln.isDefined())
     {
         // "time" falls between the old and the new coarse times
         Real alpha = (time - oldCrseTime) / (newCrseTime - oldCrseTime);
@@ -990,11 +988,71 @@ void GRAMRLevel::defineRHSData(GRLevelData &newRHS,
 /// copy data in src into dest
 void GRAMRLevel::copySolnData(GRLevelData &dest, const GRLevelData &src)
 {
-    src.copyTo(src.interval(), dest, dest.interval());
+    CH_TIME("GRAMRLevel::copySolnData");
+    if (dest.disjointBoxLayout() == src.disjointBoxLayout() &&
+        dest.ghostVect() == src.ghostVect() && dest.nComp() == src.nComp())
+    {
+        // Same layout: copy each box with its ghost cells, which include the
+        // boundary cells outside the domain. (LevelData::copyTo into data with
+        // ghost cells also fills them from the neighbouring boxes, i.e. it
+        // does an exchange, with MPI communication and a new Copier on each
+        // call. The evolution does not need this, as evalRHS fills the ghost
+        // cells before using them.)
+        // NB: as a consequence the interior ghost cells of m_state_new are no
+        // longer refreshed (from the old state) at every step, so anything
+        // else that reads them must fill them first (fillAllGhosts), as was
+        // already the case for the coarse-fine ghost cells. Reading them
+        // unfilled gives stale values (e.g. tagging with derivatives).
+        DataIterator dit = src.dataIterator();
+        const int nbox = dit.size();
+#pragma omp parallel for schedule(static)
+        for (int ibox = 0; ibox < nbox; ++ibox)
+        {
+            const DataIndex di = dit[ibox];
+            dest[di].copy(src[di]);
+        }
+    }
+    else
+    {
+        src.copyTo(src.interval(), dest, dest.interval());
 
-    // Specifically copy boundary cells if non periodic as
-    // cells outside the domain are not copied by default
-    copyBdyGhosts(src, dest);
+        // Specifically copy boundary cells if non periodic as
+        // cells outside the domain are not copied by default
+        copyBdyGhosts(src, dest);
+    }
+}
+
+void GRAMRLevel::defineInterlevelOperators(
+    const DisjointBoxLayout &a_level_domain)
+{
+    m_coarse_average.define(a_level_domain, NUM_VARS, m_ref_ratio);
+    if (m_p.amr_restrict_points > 0)
+    {
+        m_pv_restriction.define(a_level_domain, NUM_VARS, m_ref_ratio,
+                                m_p.amr_restrict_points);
+    }
+    m_fine_interp.define(a_level_domain, NUM_VARS, m_ref_ratio,
+                         m_problem_domain, 0, Interval(),
+                         m_p.amr_interp_points);
+
+    if (m_coarser_level_ptr != nullptr)
+    {
+        GRAMRLevel *coarser_gr_amr_level_ptr = gr_cast(m_coarser_level_ptr);
+        m_patcher.define(a_level_domain, coarser_gr_amr_level_ptr->m_grids,
+                         NUM_VARS, coarser_gr_amr_level_ptr->problemDomain(),
+                         m_ref_ratio, m_num_ghosts, false, Interval(),
+                         m_p.amr_interp_points);
+        if (NUM_DIAGNOSTIC_VARS > 0)
+        {
+            // the diagnostics are only interpolated at a fixed time, so do not
+            // allocate the time interpolator
+            m_patcher_diagnostics.define(
+                a_level_domain, coarser_gr_amr_level_ptr->m_grids,
+                NUM_DIAGNOSTIC_VARS, coarser_gr_amr_level_ptr->problemDomain(),
+                m_ref_ratio, m_num_ghosts, true, Interval(),
+                m_p.amr_interp_points);
+        }
+    }
 }
 
 bool GRAMRLevel::at_level_timestep_multiple(int a_level) const

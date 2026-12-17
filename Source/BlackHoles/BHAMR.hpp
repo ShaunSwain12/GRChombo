@@ -33,7 +33,8 @@ class BHAMR : public GRAMR
 
     BHAMR() {}
 
-    void set_interpolator(AMRInterpolator<Lagrange<4>> *a_interpolator) override
+    void set_interpolator(AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>>
+                              *a_interpolator) override
     {
         GRAMR::set_interpolator(a_interpolator);
 #if CH_SPACEDIM == 3

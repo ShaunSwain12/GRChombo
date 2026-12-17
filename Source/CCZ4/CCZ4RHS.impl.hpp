@@ -54,7 +54,8 @@ void CCZ4RHS<gauge_t, deriv_t>::compute(Cell<data_t> current_cell) const
     if (m_rescale_sigma == 1)
     {
         // rescale KO coefficient with lapse so that it is zero near puncture
-        sigma = this->m_sigma * pow(vars.lapse, 6.0);
+        const data_t lapse2 = vars.lapse * vars.lapse;
+        sigma = this->m_sigma * lapse2 * lapse2 * lapse2;
     }
     else
     {

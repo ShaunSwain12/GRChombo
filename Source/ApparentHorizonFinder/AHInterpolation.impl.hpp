@@ -15,7 +15,7 @@
 template <class SurfaceGeometry, class AHFunction>
 AHInterpolation_t<SurfaceGeometry, AHFunction>::AHInterpolation_t(
     const SurfaceGeometry &a_coord_system,
-    AMRInterpolator<Lagrange<4>> *a_interpolator)
+    AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *a_interpolator)
     : m_coord_system(a_coord_system), m_interpolator(a_interpolator)
 {
     // below:
@@ -75,7 +75,7 @@ AHInterpolation_t<SurfaceGeometry, AHFunction>::AHInterpolation_t(
 }
 
 template <class SurfaceGeometry, class AHFunction>
-const AMRInterpolator<Lagrange<4>> *
+const AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *
 AHInterpolation_t<SurfaceGeometry, AHFunction>::get_interpolator() const
 {
     return m_interpolator;

@@ -9,7 +9,8 @@
 GRAMR::GRAMR() : m_interpolator(nullptr) {}
 
 // Called after AMR object set up
-void GRAMR::set_interpolator(AMRInterpolator<Lagrange<4>> *a_interpolator)
+void GRAMR::set_interpolator(
+    AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *a_interpolator)
 {
     // check AMRInterpolator was set
     CH_assert(a_interpolator != nullptr);

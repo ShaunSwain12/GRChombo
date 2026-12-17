@@ -51,10 +51,15 @@ class MovingPunctureGauge
                           const diff2_vars_t<Tensor<2, data_t>> &d2,
                           const vars_t<data_t> &advec) const
     {
-        rhs.lapse = m_params.lapse_advec_coeff * advec.lapse -
-                    m_params.lapse_coeff *
-                        pow(vars.lapse, m_params.lapse_power) *
-                        (vars.K - 2 * vars.Theta);
+        // pow(x, 1) == x exactly, so skip the (costly) pow call in the
+        // default 1+log case
+        const data_t lapse_to_power =
+            (m_params.lapse_power == 1.0)
+                ? vars.lapse
+                : pow(vars.lapse, m_params.lapse_power);
+        rhs.lapse =
+            m_params.lapse_advec_coeff * advec.lapse -
+            m_params.lapse_coeff * lapse_to_power * (vars.K - 2 * vars.Theta);
         FOR(i)
         {
             rhs.shift[i] = m_params.shift_advec_coeff * advec.shift[i] +

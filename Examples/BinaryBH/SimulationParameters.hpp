@@ -76,8 +76,9 @@ class SimulationParameters : public SimulationParametersBase
         {
             pp.load("TP_mass_plus", tp_params.par_m_plus);
             pp.load("TP_mass_minus", tp_params.par_m_minus);
-            bh1_params.mass = tp_params.par_m_plus;
-            bh2_params.mass = tp_params.par_m_minus;
+            // bh1 is the minus puncture (as for the momenta and target masses)
+            bh1_params.mass = tp_params.par_m_minus;
+            bh2_params.mass = tp_params.par_m_plus;
             pout() << "The black holes have bare masses of "
                    << std::setprecision(16) << tp_params.par_m_plus << " and "
                    << tp_params.par_m_minus << "\n";

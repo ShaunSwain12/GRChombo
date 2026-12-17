@@ -15,8 +15,8 @@ template <class data_t> void Weyl4::compute(Cell<data_t> current_cell) const
 
     // copy data from chombo gridpoint into local variables
     const auto vars = current_cell.template load_vars<Vars>();
-    const auto d1 = m_deriv.template diff1<Vars>(current_cell);
-    const auto d2 = m_deriv.template diff2<Diff2Vars>(current_cell);
+    const auto d1 = this->template weyl_diff1<Vars>(current_cell);
+    const auto d2 = this->template weyl_diff2<Diff2Vars>(current_cell);
 
     // Get the coordinates
     const Coordinates<data_t> coords(current_cell, m_dx, m_center);

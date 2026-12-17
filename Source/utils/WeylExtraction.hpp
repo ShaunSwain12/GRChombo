@@ -39,7 +39,8 @@ class WeylExtraction : public SphericalExtraction
     }
 
     //! Execute the query
-    void execute_query(AMRInterpolator<Lagrange<4>> *a_interpolator)
+    void execute_query(
+        AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *a_interpolator)
     {
         // extract the values of the Weyl scalars on the spheres
         extract(a_interpolator);

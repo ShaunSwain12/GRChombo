@@ -58,8 +58,9 @@ class CustomExtraction
     ~CustomExtraction() {}
 
     //! Execute the query
-    void execute_query(AMRInterpolator<Lagrange<4>> *a_interpolator,
-                       std::string a_file_prefix) const
+    void execute_query(
+        AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *a_interpolator,
+        std::string a_file_prefix) const
     {
         CH_TIME("CustomExtraction::execute_query");
         if (a_interpolator == nullptr)

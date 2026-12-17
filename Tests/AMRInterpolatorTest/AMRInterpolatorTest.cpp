@@ -91,9 +91,9 @@ int runInterpolatorTest(int argc, char *argv[])
         .addComp(c_B, B.data())
         .addComp(c_B, B_dx.data(), Derivative::dx);
 
-    AMRInterpolator<Lagrange<4>> interpolator(gr_amr, sim_params.origin,
-                                              sim_params.dx,
-                                              sim_params.boundary_params, 0);
+    AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> interpolator(
+        gr_amr, sim_params.origin, sim_params.dx, sim_params.boundary_params,
+        0);
     interpolator.interp(query);
 
     int status = 0;

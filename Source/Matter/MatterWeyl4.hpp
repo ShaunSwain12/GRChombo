@@ -26,9 +26,9 @@ template <class matter_t> class MatterWeyl4 : public Weyl4
                 const std::array<double, CH_SPACEDIM> a_center,
                 const double a_dx,
                 const int a_formulation = CCZ4RHS<>::USE_CCZ4,
-                double a_G_Newton = 1.0)
-        : Weyl4(a_center, a_dx, a_formulation), m_matter(a_matter),
-          m_G_Newton(a_G_Newton)
+                double a_G_Newton = 1.0, const int a_deriv_order = 4)
+        : Weyl4(a_center, a_dx, a_formulation, a_deriv_order),
+          m_matter(a_matter), m_G_Newton(a_G_Newton)
     {
     }
 

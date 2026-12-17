@@ -9,7 +9,10 @@
 #include "CCZ4.hpp"
 #include "Cell.hpp"
 #include "Coordinates.hpp"
+#include "EighthOrderDerivatives.hpp"
 #include "FourthOrderDerivatives.hpp"
+#include "MayDay.H"
+#include "SixthOrderDerivatives.hpp"
 #include "Tensor.hpp"
 #include "TensorAlgebra.hpp"
 #include "UserVariables.hpp" //This files needs c_NUM - total number of components
@@ -56,14 +59,21 @@ class Weyl4
 
     //! Constructor of class Weyl4
     /*!
-        Takes in the centre for the calculation of the tetrads, grid spacing and
-        the formulation.
+        Takes in the centre for the calculation of the tetrads, grid spacing,
+        the formulation and the order of the finite differences (4, 6 or 8;
+        use the order of the evolution).
     */
     Weyl4(const std::array<double, CH_SPACEDIM> a_center, const double a_dx,
-          const int a_formulation = CCZ4RHS<>::USE_CCZ4)
-        : m_center(a_center), m_dx(a_dx), m_deriv(a_dx),
+          const int a_formulation = CCZ4RHS<>::USE_CCZ4,
+          const int a_deriv_order = 4)
+        : m_center(a_center), m_dx(a_dx), m_deriv(a_dx), m_deriv6(a_dx),
+          m_deriv8(a_dx), m_deriv_order(a_deriv_order),
           m_formulation(a_formulation)
     {
+        if (m_deriv_order != 4 && m_deriv_order != 6 && m_deriv_order != 8)
+        {
+            MayDay::Error("Weyl4: the derivative order must be 4, 6 or 8");
+        }
     }
 
     //! The compute member which calculates the wave quantities at each point on
@@ -73,8 +83,45 @@ class Weyl4
   protected:
     const std::array<double, CH_SPACEDIM> m_center; //!< The grid center
     const double m_dx;                              //!< the grid spacing
-    const FourthOrderDerivatives m_deriv; //!< for calculating derivs of vars
-    const int m_formulation;              //!< CCZ4 or BSSN?
+    const FourthOrderDerivatives m_deriv;  //!< for calculating derivs of vars
+    const SixthOrderDerivatives m_deriv6;  //!< used if m_deriv_order == 6
+    const EighthOrderDerivatives m_deriv8; //!< used if m_deriv_order == 8
+    const int m_deriv_order;               //!< order of the derivatives
+    const int m_formulation;               //!< CCZ4 or BSSN?
+
+    //! First derivatives of the variables in vars_t, of order m_deriv_order
+    template <template <typename> class vars_t, class data_t>
+    auto weyl_diff1(const Cell<data_t> &current_cell) const
+    {
+        if (m_deriv_order == 8)
+            return m_deriv8.template diff1<vars_t>(current_cell);
+        else if (m_deriv_order == 6)
+            return m_deriv6.template diff1<vars_t>(current_cell);
+        return m_deriv.template diff1<vars_t>(current_cell);
+    }
+
+    //! Second derivatives of the variables in vars_t, of order m_deriv_order
+    template <template <typename> class vars_t, class data_t>
+    auto weyl_diff2(const Cell<data_t> &current_cell) const
+    {
+        if (m_deriv_order == 8)
+            return m_deriv8.template diff2<vars_t>(current_cell);
+        else if (m_deriv_order == 6)
+            return m_deriv6.template diff2<vars_t>(current_cell);
+        return m_deriv.template diff2<vars_t>(current_cell);
+    }
+
+    //! Advection terms of the variables in vars_t, of order m_deriv_order
+    template <template <typename> class vars_t, class data_t>
+    auto weyl_advection(const Cell<data_t> &current_cell,
+                        const Tensor<1, data_t> &shift) const
+    {
+        if (m_deriv_order == 8)
+            return m_deriv8.template advection<vars_t>(current_cell, shift);
+        else if (m_deriv_order == 6)
+            return m_deriv6.template advection<vars_t>(current_cell, shift);
+        return m_deriv.template advection<vars_t>(current_cell, shift);
+    }
 
     //! Compute spatial volume element
     template <class data_t>

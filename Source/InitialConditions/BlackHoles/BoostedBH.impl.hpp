@@ -20,10 +20,19 @@ template <class data_t>
 data_t BoostedBH::psi_minus_one(Coordinates<data_t> coords) const
 {
     const data_t r = center_dist(coords);
-    const data_t cos_theta = (coords.z - m_params.center[2]) / r;
-    const data_t P_squared = pow(m_params.momentum[0], 2) +
+    const double P_squared = pow(m_params.momentum[0], 2) +
                              pow(m_params.momentum[1], 2) +
                              pow(m_params.momentum[2], 2);
+    // The O(P^2) correction is axisymmetric about the momentum, so theta is
+    // the angle between the position (relative to the hole) and P, not z.
+    data_t cos_theta = 0.;
+    if (P_squared > 0.)
+    {
+        cos_theta = ((coords.x - m_params.center[0]) * m_params.momentum[0] +
+                     (coords.y - m_params.center[1]) * m_params.momentum[1] +
+                     (coords.z - m_params.center[2]) * m_params.momentum[2]) /
+                    (r * sqrt(P_squared));
+    }
     return psi0(r) +
            P_squared * psi2(r, cos_theta) / (m_params.mass * m_params.mass);
 }

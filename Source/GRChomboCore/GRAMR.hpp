@@ -42,7 +42,8 @@ class GRAMR : public AMR
     std::chrono::time_point<Clock> start_time = Clock::now();
 
   public:
-    AMRInterpolator<Lagrange<4>> *m_interpolator; //!< The interpolator pointer
+    AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>>
+        *m_interpolator; //!< The interpolator pointer
 
     GRAMR();
 
@@ -56,7 +57,8 @@ class GRAMR : public AMR
     }
 
     // Called after AMR object set up
-    virtual void set_interpolator(AMRInterpolator<Lagrange<4>> *a_interpolator);
+    virtual void set_interpolator(
+        AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> *a_interpolator);
 
     // returs a std::vector of GRAMRLevel pointers
     // similar to AMR::getAMRLevels()

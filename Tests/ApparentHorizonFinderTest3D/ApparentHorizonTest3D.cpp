@@ -57,7 +57,7 @@ int runApparentHorizonTest3D(int argc, char *argv[])
 #ifdef USE_AHFINDER
     // Set up interpolator and PETSc subcommunicator when AH extraction is
     // active
-    AMRInterpolator<Lagrange<4>> interpolator(
+    AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> interpolator(
         bh_amr, sim_params.origin, sim_params.dx, sim_params.boundary_params,
         sim_params.verbosity);
     bh_amr.set_interpolator(&interpolator);

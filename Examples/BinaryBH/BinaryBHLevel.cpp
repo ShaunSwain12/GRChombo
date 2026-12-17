@@ -10,6 +10,7 @@
 #include "CCZ4RHS.hpp"
 #include "ChiExtractionTaggingCriterion.hpp"
 #include "ComputePack.hpp"
+#include "EighthOrderDerivatives.hpp"
 #include "NanCheck.hpp"
 #include "NewConstraints.hpp"
 #include "PositiveChiAndAlpha.hpp"
@@ -84,6 +85,17 @@ void BinaryBHLevel::specificEvalRHS(GRLevelData &a_soln, GRLevelData &a_rhs,
                            m_p.rescale_sigma),
                        a_soln, a_rhs, EXCLUDE_GHOST_CELLS);
     }
+    else if (m_p.max_spatial_derivative_order == 8)
+    {
+        BoxLoops::loop(CCZ4RHS<MovingPunctureGauge, EighthOrderDerivatives>(
+                           m_p.ccz4_params, m_dx, m_p.sigma, m_p.formulation,
+                           m_p.rescale_sigma),
+                       a_soln, a_rhs, EXCLUDE_GHOST_CELLS);
+    }
+    else
+    {
+        MayDay::Error("max_spatial_derivative_order must be 4, 6 or 8");
+    }
 }
 
 // enforce trace removal during RK4 substeps
@@ -152,7 +164,8 @@ void BinaryBHLevel::specificPostTimeStep()
             // Populate the Weyl Scalar values on the grid
             fillAllGhosts();
             BoxLoops::loop(
-                Weyl4(m_p.extraction_params.center, m_dx, m_p.formulation),
+                Weyl4(m_p.extraction_params.center, m_dx, m_p.formulation,
+                      m_p.max_spatial_derivative_order),
                 m_state_new, m_state_diagnostics, EXCLUDE_GHOST_CELLS);
 
             // Do the extraction on the min extraction level
@@ -174,7 +187,9 @@ void BinaryBHLevel::specificPostTimeStep()
         }
     }
 
-    if (m_p.calculate_constraint_norms)
+    // The norms are computed and written at the end of each level-0 step, so
+    // the constraints are only needed then (on every level)
+    if (m_p.calculate_constraint_norms && at_level_timestep_multiple(0))
     {
         fillAllGhosts();
         BoxLoops::loop(Constraints(m_dx, c_Ham, Interval(c_Mom1, c_Mom3)),
@@ -229,7 +244,8 @@ void BinaryBHLevel::prePlotLevel()
     {
         BoxLoops::loop(
             make_compute_pack(
-                Weyl4(m_p.extraction_params.center, m_dx, m_p.formulation),
+                Weyl4(m_p.extraction_params.center, m_dx, m_p.formulation,
+                      m_p.max_spatial_derivative_order),
                 Constraints(m_dx, c_Ham, Interval(c_Mom1, c_Mom3))),
             m_state_new, m_state_diagnostics, EXCLUDE_GHOST_CELLS);
     }

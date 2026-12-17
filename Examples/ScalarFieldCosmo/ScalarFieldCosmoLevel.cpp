@@ -321,7 +321,7 @@ void CosmoLevel::specificPostTimeStep()
             // set up an interpolator
             // pass the boundary params so that we can use symmetries if
             // applicable
-            AMRInterpolator<Lagrange<4>> interpolator(
+            AMRInterpolator<Lagrange<GRCHOMBO_INTERP_POINTS>> interpolator(
                 m_cosmo_amr, m_p.origin, m_p.dx, m_p.boundary_params,
                 m_p.verbosity);
 

@@ -9,6 +9,14 @@
 #include "InterpSource.hpp"
 #include <utility>
 
+// Number of points per direction of the Lagrange interpolation used by the
+// AMRInterpolator (wave extraction, puncture tracking, AH finder, ...).
+// Set it at compile time, e.g. with XTRACPPFLAGS=-DGRCHOMBO_INTERP_POINTS=6,
+// which needs num_ghosts >= GRCHOMBO_INTERP_POINTS/2.
+#ifndef GRCHOMBO_INTERP_POINTS
+#define GRCHOMBO_INTERP_POINTS 4
+#endif
+
 template <int Order, int N_DIMS = CH_SPACEDIM> class Lagrange
 {
     const InterpSource<N_DIMS> &m_source;
