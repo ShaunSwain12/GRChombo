@@ -590,7 +590,8 @@ void PETScAHSolver<SurfaceGeometry, AHFunction>::set_stencils(AHDerivData &out,
     const bool periodic[CH_SPACEDIM - 1] = {m_periodic_u, m_periodic_v};
 
     int coord[CH_SPACEDIM - 1] = {u, v};
-    const int N[CH_SPACEDIM - 1] = {m_num_global_u, m_num_global_v};
+    const int N[CH_SPACEDIM - 1] = {static_cast<int>(m_num_global_u),
+                                    static_cast<int>(m_num_global_v)};
 
     int d_start[CH_SPACEDIM - 1];
     double *const d_weights[CH_SPACEDIM - 1] = {out.du_weights, out.dv_weights};
@@ -602,7 +603,7 @@ void PETScAHSolver<SurfaceGeometry, AHFunction>::set_stencils(AHDerivData &out,
     const bool periodic[CH_SPACEDIM - 1] = {m_periodic_u};
 
     int coord[CH_SPACEDIM - 1] = {u};
-    const int N[CH_SPACEDIM - 1] = {m_num_global_u};
+    const int N[CH_SPACEDIM - 1] = {static_cast<int>(m_num_global_u)};
 
     int d_start[CH_SPACEDIM - 1];
     double *const d_weights[CH_SPACEDIM - 1] = {out.du_weights};
