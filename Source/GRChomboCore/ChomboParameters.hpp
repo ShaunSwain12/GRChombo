@@ -43,7 +43,7 @@ class ChomboParameters
         pp.load("max_spatial_derivative_order", max_spatial_derivative_order,
                 4);
         pp.load("num_ghosts", num_ghosts,
-                (max_spatial_derivative_order >= 6) ? 4 : 3);
+                (max_spatial_derivative_order == 6) ? 4 : 3);
         pp.load("tag_buffer_size", tag_buffer_size, 3);
         pp.load("grid_buffer_size", grid_buffer_size, 8);
 
@@ -389,18 +389,16 @@ class ChomboParameters
         check_parameter("max_spatial_derivative_order",
                         max_spatial_derivative_order,
                         max_spatial_derivative_order == 4 ||
-                            max_spatial_derivative_order == 6 ||
-                            max_spatial_derivative_order == 8,
-                        "only 4, 6 and 8 are supported");
+                            max_spatial_derivative_order == 6,
+                        "only 4 and 6 are supported");
         // the following check assumes you will be taking one-sided derivatives
-        // of the order given by max_spatial_derivative_order (4th and 6th
-        // order) or centred derivatives (8th order)
+        // of the order given by max_spatial_derivative_order
         check_parameter(
             "num_ghosts", num_ghosts,
-            (num_ghosts >= ((max_spatial_derivative_order >= 6) ? 4 : 3)) &&
+            (num_ghosts >= ((max_spatial_derivative_order == 6) ? 4 : 3)) &&
                 (num_ghosts <= block_factor),
-            "must be >= 3 (4th order derivatives) or 4 (6th or 8th order "
-            "derivatives) and <= min_box_size (aka block_factor)");
+            "must be >= 3 (4th order derivatives) or 4 (6th order derivatives) "
+            "and <= min_box_size (aka block_factor)");
         check_parameter("tag_buffer_size", tag_buffer_size,
                         tag_buffer_size >= 0, "must be >= 0");
         // assume ref_ratio is always 2

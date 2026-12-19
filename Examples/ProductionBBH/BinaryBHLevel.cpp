@@ -13,7 +13,6 @@
 #include "CCZ4RHS.hpp"
 #include "ChiExtractionTaggingCriterion.hpp"
 #include "ComputePack.hpp"
-#include "EighthOrderDerivatives.hpp"
 #include "NanCheck.hpp"
 #include "NewConstraints.hpp"
 #include "PositiveChiAndAlpha.hpp"
@@ -86,17 +85,6 @@ void BinaryBHLevel::specificEvalRHS(GRLevelData &a_soln, GRLevelData &a_rhs,
                            m_p.ccz4_params, m_dx, m_p.sigma, m_p.formulation,
                            m_p.rescale_sigma),
                        a_soln, a_rhs, EXCLUDE_GHOST_CELLS);
-    }
-    else if (m_p.max_spatial_derivative_order == 8)
-    {
-        BoxLoops::loop(CCZ4RHS<MovingPunctureGauge, EighthOrderDerivatives>(
-                           m_p.ccz4_params, m_dx, m_p.sigma, m_p.formulation,
-                           m_p.rescale_sigma),
-                       a_soln, a_rhs, EXCLUDE_GHOST_CELLS);
-    }
-    else
-    {
-        MayDay::Error("max_spatial_derivative_order must be 4, 6 or 8");
     }
 }
 

@@ -116,7 +116,7 @@ stop_time = 100.0
 # max_steps = 100
 
 # Spatial derivative order (only affects CCZ4 RHS)
-max_spatial_derivative_order = 4 # can be 4, 6 or 8 (8: num_ghosts >= 4)
+max_spatial_derivative_order = 4 # can be 4 or 6
 # Transfer operators between refinement levels. 0 (the default) selects
 # Chombo's operators, which treat the data as cell averages and so are only
 # 2nd order on GRChombo's point values. Use the point-value operators in pairs

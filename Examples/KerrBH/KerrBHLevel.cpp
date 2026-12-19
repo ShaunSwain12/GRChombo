@@ -8,7 +8,6 @@
 #include "CCZ4RHS.hpp"
 #include "ChiTaggingCriterion.hpp"
 #include "ComputePack.hpp"
-#include "EighthOrderDerivatives.hpp"
 #include "IntegratedMovingPunctureGauge.hpp"
 #include "KerrBHLevel.hpp"
 #include "NanCheck.hpp"
@@ -99,17 +98,6 @@ void KerrBHLevel::specificEvalRHS(GRLevelData &a_soln, GRLevelData &a_rhs,
             CCZ4RHS<IntegratedMovingPunctureGauge, SixthOrderDerivatives>(
                 m_p.ccz4_params, m_dx, m_p.sigma, m_p.formulation),
             a_soln, a_rhs, EXCLUDE_GHOST_CELLS);
-    }
-    else if (m_p.max_spatial_derivative_order == 8)
-    {
-        BoxLoops::loop(
-            CCZ4RHS<IntegratedMovingPunctureGauge, EighthOrderDerivatives>(
-                m_p.ccz4_params, m_dx, m_p.sigma, m_p.formulation),
-            a_soln, a_rhs, EXCLUDE_GHOST_CELLS);
-    }
-    else
-    {
-        MayDay::Error("max_spatial_derivative_order must be 4, 6 or 8");
     }
 }
 

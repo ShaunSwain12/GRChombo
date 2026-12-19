@@ -13,7 +13,6 @@
 // Our includes
 #include "BoxLoops.hpp"
 #include "DerivativeTestsCompute.hpp"
-#include "EighthOrderDerivatives.hpp"
 #include "FourthOrderDerivatives.hpp"
 #include "SixthOrderDerivatives.hpp"
 #include "UserVariables.hpp"
@@ -128,50 +127,6 @@ int main()
         double correct_advec_up = 2 * z * (z - 1) + 3 * x * (2 * z - 1);
         error |= is_wrong(out_fab(bit(), c_advec_up), correct_advec_up,
                           "advection up (sixth order)");
-
-        if (error)
-        {
-            std::cout << "Derivative unit tests NOT passed.\n";
-            return error;
-        }
-    }
-
-    // Eighth order derivatives. The eighth-difference dissipation vanishes
-    // for polynomials of degree < 8, so use degree 8 for it
-    for (bit_ghost.begin(); bit_ghost.ok(); ++bit_ghost)
-    {
-        const double x = (0.5 + bit_ghost()[0]) * dx;
-        const double z = (0.5 + bit_ghost()[2]) * dx;
-        in_fab(bit_ghost(), c_diss) = (pow(z - 0.5, 8) - 0.00390625) / 40320. +
-                                      (z - 1) * z * pow(x, 8) / 40320.;
-    }
-    BoxLoops::loop(DerivativeTestsCompute<EighthOrderDerivatives>(dx), in_fab,
-                   out_fab);
-
-    for (bit.begin(); bit.ok(); ++bit)
-    {
-        const double x = (0.5 + bit()[0]) * dx;
-        const double z = (0.5 + bit()[2]) * dx;
-
-        bool error = false;
-        error |= is_wrong(out_fab(bit(), c_d1), 2 * x * (z - 0.5),
-                          "diff1 (eighth order)");
-        error |= is_wrong(out_fab(bit(), c_d2), 2 * x, "diff2 (eighth order)");
-        error |= is_wrong(out_fab(bit(), c_d2_mixed), 2 * (z - 0.5),
-                          "mixed diff2 (eighth order)");
-
-        // -(Delta^8 / 256) / dx with Delta^8 x^8 / 8! = dx^8
-        double correct_dissipation = -(1. + z * (z - 1)) * pow(dx, 7) / 256;
-        error |= is_wrong(out_fab(bit(), c_diss), correct_dissipation,
-                          "dissipation (eighth order)");
-
-        double correct_advec_down = -2 * z * (z - 1) - 3 * x * (2 * z - 1);
-        error |= is_wrong(out_fab(bit(), c_advec_down), correct_advec_down,
-                          "advection down (eighth order)");
-
-        double correct_advec_up = 2 * z * (z - 1) + 3 * x * (2 * z - 1);
-        error |= is_wrong(out_fab(bit(), c_advec_up), correct_advec_up,
-                          "advection up (eighth order)");
 
         if (error)
         {
